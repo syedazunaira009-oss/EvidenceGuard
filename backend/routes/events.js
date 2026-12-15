@@ -4,7 +4,7 @@ const router = express.Router();
 const RfidCard = require("../models/RfidCard");
 const AccessEvent = require("../models/AccessEvent");
 const BoxEvent = require("../models/BoxEvent");
-
+const auth = require("../middleware/auth");
 // ESP32 sends: { "deviceId": "box-01", "state": "OPEN" }
 router.post("/box", async (req, res) => {
   try {
@@ -44,12 +44,13 @@ router.post("/access", async (req, res) => {
 });
 
 // Latest events for the dashboard
-router.get("/box", async (req, res) => {
+router.get("/box",auth, async (req, res) => {
   const events = await BoxEvent.find().sort({ createdAt: -1 }).limit(50);
   res.json(events);
 });
 
-router.get("/access", async (req, res) => {
+
+router.get("/access",auth, async (req, res) => {
   const events = await AccessEvent.find().sort({ createdAt: -1 }).limit(50);
   res.json(events);
 });

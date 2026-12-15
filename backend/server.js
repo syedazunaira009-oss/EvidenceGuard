@@ -2,15 +2,18 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const mongoose = require("mongoose");
+const auth = require("./middleware/auth");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
 app.use(cors());
 app.use(express.json());
+
+app.use("/api/auth", require("./routes/auth"));
 app.use("/api/events", require("./routes/events"));
-app.use("/api/cards", require("./routes/cards"));
-app.use("/api/files", require("./routes/files"));
+app.use("/api/cards", auth, require("./routes/cards"));
+app.use("/api/files", auth, require("./routes/files"));
 
 app.get("/", (req, res) => {
   res.send("EvidenceGuard backend is running. Try /api/health");
