@@ -10,6 +10,7 @@ app.use(cors());
 app.use(express.json());
 app.use("/api/events", require("./routes/events"));
 app.use("/api/cards", require("./routes/cards"));
+app.use("/api/files", require("./routes/files"));
 
 app.get("/", (req, res) => {
   res.send("EvidenceGuard backend is running. Try /api/health");
