@@ -1,0 +1,57 @@
+const express = require("express");
+const router = express.Router();
+
+const RfidCard = require("../models/RfidCard");
+const AccessEvent = require("../models/AccessEvent");
+const BoxEvent = require("../models/BoxEvent");
+
+// ESP32 sends: { "deviceId": "box-01", "state": "OPEN" }
+router.post("/box", async (req, res) => {
+  try {
+    const { deviceId, state } = req.body;
+    if (!deviceId || !["OPEN", "CLOSED"].includes(state)) {
+      return res.status(400).json({ error: "deviceId and state (OPEN or CLOSED) are required" });
+    }
+    const event = await BoxEvent.create({ deviceId, state });
+    res.status(201).json(event);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ESP32 sends: { "deviceId": "box-01", "cardUid": "A1B2C3D4" }
+// The server decides GRANTED or DENIED by checking the card list.
+router.post("/access", async (req, res) => {
+  try {
+    const { deviceId, cardUid } = req.body;
+    if (!deviceId || !cardUid) {
+      return res.status(400).json({ error: "deviceId and cardUid are required" });
+    }
+    const card = await RfidCard.findOne({
+      uid: String(cardUid).trim().toUpperCase(),
+      status: "active",
+    });
+    const event = await AccessEvent.create({
+      deviceId,
+      cardUid,
+      decision: card ? "GRANTED" : "DENIED",
+      ownerName: card ? card.ownerName : null,
+    });
+    res.status(201).json(event);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Latest events for the dashboard
+router.get("/box", async (req, res) => {
+  const events = await BoxEvent.find().sort({ createdAt: -1 }).limit(50);
+  res.json(events);
+});
+
+router.get("/access", async (req, res) => {
+  const events = await AccessEvent.find().sort({ createdAt: -1 }).limit(50);
+  res.json(events);
+});
+
+module.exports = router;
