@@ -5,8 +5,10 @@ const RfidCard = require("../models/RfidCard");
 const AccessEvent = require("../models/AccessEvent");
 const BoxEvent = require("../models/BoxEvent");
 const auth = require("../middleware/auth");
+const deviceAuth = require("../middleware/deviceAuth");
+
 // ESP32 sends: { "deviceId": "box-01", "state": "OPEN" }
-router.post("/box", async (req, res) => {
+router.post("/box", deviceAuth, async (req, res) => {
   try {
     const { deviceId, state } = req.body;
     if (!deviceId || !["OPEN", "CLOSED"].includes(state)) {
@@ -21,7 +23,7 @@ router.post("/box", async (req, res) => {
 
 // ESP32 sends: { "deviceId": "box-01", "cardUid": "A1B2C3D4" }
 // The server decides GRANTED or DENIED by checking the card list.
-router.post("/access", async (req, res) => {
+router.post("/access", deviceAuth, async (req, res) => {
   try {
     const { deviceId, cardUid } = req.body;
     if (!deviceId || !cardUid) {
@@ -29,12 +31,12 @@ router.post("/access", async (req, res) => {
     }
     const card = await RfidCard.findOne({
       uid: String(cardUid).trim().toUpperCase(),
-      status: "active",
     });
+    const granted = card && card.status === "active";
     const event = await AccessEvent.create({
       deviceId,
       cardUid,
-      decision: card ? "GRANTED" : "DENIED",
+      decision: granted ? "GRANTED" : "DENIED",
       ownerName: card ? card.ownerName : null,
     });
     res.status(201).json(event);
@@ -43,14 +45,13 @@ router.post("/access", async (req, res) => {
   }
 });
 
-// Latest events for the dashboard
-router.get("/box",auth, async (req, res) => {
+// Latest events for the dashboard (login required)
+router.get("/box", auth, async (req, res) => {
   const events = await BoxEvent.find().sort({ createdAt: -1 }).limit(50);
   res.json(events);
 });
 
-
-router.get("/access",auth, async (req, res) => {
+router.get("/access", auth, async (req, res) => {
   const events = await AccessEvent.find().sort({ createdAt: -1 }).limit(50);
   res.json(events);
 });

@@ -23,5 +23,18 @@ router.get("/", async (req, res) => {
   const cards = await RfidCard.find().sort({ createdAt: -1 });
   res.json(cards);
 });
-
+// Enable or disable a card: { "status": "active" } or { "status": "disabled" }
+router.patch("/:id", async (req, res) => {
+  try {
+    const { status } = req.body;
+    if (!["active", "disabled"].includes(status)) {
+      return res.status(400).json({ error: "status must be active or disabled" });
+    }
+    const card = await RfidCard.findByIdAndUpdate(req.params.id, { status }, { new: true });
+    if (!card) return res.status(404).json({ error: "Card not found" });
+    res.json(card);
+  } catch (err) {
+    res.status(400).json({ error: "Invalid card id" });
+  }
+});
 module.exports = router;

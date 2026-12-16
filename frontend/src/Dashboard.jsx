@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import Files from "./Files";
-
+import Cards from "./Cards";
 const fmt = (d) => new Date(d).toLocaleString();
 
 export default function Dashboard({ username, onLogout }) {
@@ -102,7 +102,7 @@ export default function Dashboard({ username, onLogout }) {
           </table>
         </div>
       </div>
-
+      <Cards onLogout={onLogout} />
       <Files onLogout={onLogout} />
 
       <p className="muted">Box and access tables refresh automatically every 5 seconds.</p>
