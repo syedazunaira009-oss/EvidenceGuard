@@ -74,5 +74,19 @@ router.get("/logs", async (req, res) => {
   const logs = await VerificationLog.find().sort({ createdAt: -1 }).limit(50);
   res.json(logs);
 });
-
+// Delete a registered file record (admin only, protected by auth in server.js)
+router.delete("/:id", async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ error: "Invalid record id" });
+    }
+    const record = await FileRecord.findByIdAndDelete(req.params.id);
+    if (!record) {
+      return res.status(404).json({ error: "File record not found" });
+    }
+    res.json({ deleted: true, originalName: record.originalName });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 module.exports = router;
