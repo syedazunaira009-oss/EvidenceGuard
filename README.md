@@ -118,6 +118,7 @@ The React dashboard provides:
 | Virtual hardware testing | Wokwi |
 | Frontend | React + Vite |
 | Backend | Node.js + Express |
+| Real-time updates | Socket.IO (`socket.io`, `socket.io-client`) |
 | Database | MongoDB Atlas (Mongoose) |
 | Authentication | JWT (administrator), API key (device) |
 | Password hashing | bcryptjs |
@@ -165,7 +166,9 @@ These are the current simulation connections. Confirm the actual ESP32 board pin
 ### Completed: Backend and Dashboard (tested locally)
 
 - Node.js + Express backend connected to MongoDB Atlas.
-- Collections: users, rfidcards, accessevents, boxevents, filerecords, verificationlogs.
+- Collections: users, rfidcards, accessevents, boxevents, filerecords, verificationlogs, synclogs.
+- Offline batch sync endpoint (`POST /api/events/sync`, protected by `x-api-key`) supporting up to 100 events per batch using `(deviceId, bootId, seq)` deduplication, `droppedCount` tracking, and dynamic sequence-gap reporting (`GET /api/events/sync-logs`).
+- Real-time Overview updates via Socket.IO (authenticated with the user's JWT, restricted to `http://localhost:5173`, with a 5-second polling fallback).
 - Box-event and access-event APIs. The server decides GRANTED or DENIED and creates the timestamps.
 - ESP32 endpoints are protected by a device API key.
 - Administrator login using JWT; dashboard APIs require a valid token.
@@ -236,8 +239,9 @@ REACT DASHBOARD (administrator, JWT)
 | `boxevents` | Box opening and closing events |
 | `filerecords` | File name, size and registered SHA-256 hash |
 | `verificationlogs` | File-verification attempts and results |
+| `synclogs` | Offline sync batch summaries when `droppedCount`, invalid items, or server errors occur |
 
-The backend generates authoritative timestamps. The ESP32 clock is not used for audit timestamps.
+The backend generates authoritative timestamps (`createdAt`). Any `deviceReportedAt` value sent during offline sync is stored separately as untrusted device-reported time and is not used for audit timestamps.
 
 ---
 
@@ -311,6 +315,7 @@ The backend generates authoritative timestamps. The ESP32 clock is not used for 
 9. **Use server-side timestamps.** The backend creates authoritative event timestamps.
 10. **Secrets are kept out of the repository.** The database connection string, device API key and JWT secret are stored in an environment file that is not committed.
 11. **This is not a certified forensic chain-of-custody product.** It is an academic prototype and does not guarantee legal admissibility or tamper-proof evidence handling.
+12. **Offline access decisions use the card list at sync time.** When an RFID event is queued offline and later sent to `/api/events/sync`, the server evaluates `GRANTED` or `DENIED` using the `rfidcards` list at the moment of sync, not at the moment the card was tapped. Synced events are labeled `offline-sync` in the dashboard.
 
 ---
 

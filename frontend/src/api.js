@@ -1,4 +1,4 @@
-const API_URL = "http://localhost:5000";
+export const API_URL = "http://localhost:5000";
 
 export const getToken = () => sessionStorage.getItem("token");
 export const setToken = (t) => sessionStorage.setItem("token", t);
