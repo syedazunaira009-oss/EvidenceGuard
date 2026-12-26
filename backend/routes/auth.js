@@ -3,6 +3,8 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const LoginAttempt = require("../models/LoginAttempt");
+const auth = require("../middleware/auth");
+const { appendAuditLog } = require("../utils/audit");
 
 const router = express.Router();
 
@@ -54,6 +56,16 @@ router.post("/login", async (req, res) => {
       const minsLeft = remainingLockMinutes(attempt && attempt.lockedUntil, now);
 
       if (minsLeft > 0) {
+        try {
+          await appendAuditLog({
+            actor: normalized,
+            action: "LOGIN_LOCKED",
+            target: normalized,
+            details: { minsLeft },
+          });
+        } catch (auditErr) {
+          console.error("Audit log failed for locked login:", auditErr.message);
+        }
         return {
           status: 429,
           body: {
@@ -79,6 +91,16 @@ router.post("/login", async (req, res) => {
           attempt.lockedUntil = null;
           await attempt.save();
         }
+        try {
+          await appendAuditLog({
+            actor: user.username,
+            actorRole: user.role,
+            action: "LOGIN_SUCCESS",
+            target: user.username,
+          });
+        } catch (auditErr) {
+          console.error("Audit log failed for login success:", auditErr.message);
+        }
         const token = jwt.sign(
           { id: user._id, username: user.username, role: user.role },
           process.env.JWT_SECRET,
@@ -102,6 +124,16 @@ router.post("/login", async (req, res) => {
 
       if (lockedUntil) {
         const lockMins = remainingLockMinutes(lockedUntil, Date.now()) || 5;
+        try {
+          await appendAuditLog({
+            actor: normalized,
+            action: "LOGIN_LOCKED",
+            target: normalized,
+            details: { failedCount: nextCount, lockMins },
+          });
+        } catch (auditErr) {
+          console.error("Audit log failed for login lockout:", auditErr.message);
+        }
         return {
           status: 429,
           body: {
@@ -110,10 +142,33 @@ router.post("/login", async (req, res) => {
         };
       }
 
+      try {
+        await appendAuditLog({
+          actor: normalized,
+          action: "LOGIN_FAILURE",
+          target: normalized,
+          details: { failedCount: nextCount },
+        });
+      } catch (auditErr) {
+        console.error("Audit log failed for login failure:", auditErr.message);
+      }
+
       return { status: 401, body: { error: "Invalid username or password" } };
     });
 
     res.status(result.status).json(result.body);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get("/me", auth, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).select("_id username role");
+    if (!user) {
+      return res.status(401).json({ error: "User not found" });
+    }
+    res.json({ id: user._id, username: user.username, role: user.role });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

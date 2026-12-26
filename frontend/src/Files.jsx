@@ -3,7 +3,8 @@ import { api } from "./api";
 
 const fmt = (d) => new Date(d).toLocaleString();
 
-export default function Files({ onLogout }) {
+export default function Files({ role, onLogout }) {
+  const isAdmin = role === "admin";
   const [records, setRecords] = useState([]);
   const [logs, setLogs] = useState([]);
   const [regFile, setRegFile] = useState(null);
@@ -94,22 +95,26 @@ export default function Files({ onLogout }) {
 
   return (
     <>
-      <div className="card">
-        <h3>Register evidence file</h3>
-        <form onSubmit={handleRegister}>
-          <input
-            key={inputKey}
-            type="file"
-            onChange={(e) => setRegFile(e.target.files[0] || null)}
-          />
-          <button type="submit" disabled={!regFile}>Register (calculate SHA-256)</button>
-        </form>
-        {message && <p><b>{message}</b></p>}
-        {error && <p className="error">{error}</p>}
-        <p className="muted">
-          The file itself is not stored. Only its name, size and SHA-256 hash are saved.
-        </p>
-      </div>
+      {isAdmin && (
+        <div className="card">
+          <h3>Register evidence file</h3>
+          <form onSubmit={handleRegister}>
+            <input
+              key={inputKey}
+              type="file"
+              onChange={(e) => setRegFile(e.target.files[0] || null)}
+            />
+            <button type="submit" disabled={!regFile}>Register (calculate SHA-256)</button>
+          </form>
+          {message && <p><b>{message}</b></p>}
+          {error && <p className="error">{error}</p>}
+          <p className="muted">
+            The file itself is not stored. Only its name, size and SHA-256 hash are saved.
+          </p>
+        </div>
+      )}
+
+      {!isAdmin && error && <p className="error">{error}</p>}
 
       <div className="card">
         <h3>Registered files</h3>
@@ -120,8 +125,8 @@ export default function Files({ onLogout }) {
                 <th>Name</th>
                 <th>SHA-256</th>
                 <th>Registered</th>
-                <th>Verify</th>
-                <th>Action</th>
+                {isAdmin && <th>Verify</th>}
+                {isAdmin && <th>Action</th>}
               </tr>
             </thead>
             <tbody>
@@ -130,23 +135,27 @@ export default function Files({ onLogout }) {
                   <td>{r.originalName}</td>
                   <td title={r.sha256}>{r.sha256.slice(0, 16)}...</td>
                   <td>{fmt(r.createdAt)}</td>
-                  <td>
-                    <input
-                      key={`${r._id}-${verifyKey}`}
-                      type="file"
-                      onChange={(e) =>
-                        setVerifyFiles((v) => ({ ...v, [r._id]: e.target.files[0] || null }))
-                      }
-                    />
-                    <button disabled={!verifyFiles[r._id]} onClick={() => handleVerify(r._id)}>
-                      Verify
-                    </button>
-                  </td>
-                  <td>
-                    <button className="danger" onClick={() => handleDelete(r)}>
-                      Delete
-                    </button>
-                  </td>
+                  {isAdmin && (
+                    <td>
+                      <input
+                        key={`${r._id}-${verifyKey}`}
+                        type="file"
+                        onChange={(e) =>
+                          setVerifyFiles((v) => ({ ...v, [r._id]: e.target.files[0] || null }))
+                        }
+                      />
+                      <button disabled={!verifyFiles[r._id]} onClick={() => handleVerify(r._id)}>
+                        Verify
+                      </button>
+                    </td>
+                  )}
+                  {isAdmin && (
+                    <td>
+                      <button className="danger" onClick={() => handleDelete(r)}>
+                        Delete
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

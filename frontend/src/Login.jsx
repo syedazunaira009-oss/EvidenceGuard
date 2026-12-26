@@ -17,7 +17,7 @@ export default function Login({ onLogin }) {
         body: JSON.stringify({ username, password }),
       });
       setToken(data.token);
-      onLogin(data.username);
+      onLogin({ username: data.username, role: data.role });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -49,7 +49,7 @@ export default function Login({ onLogin }) {
       <div className="auth-panel">
         <form className="auth-form" onSubmit={handleSubmit}>
           <h2>Sign in</h2>
-          <p className="muted">Administrator access only</p>
+          <p className="muted">Sign in to your account</p>
           <label>Username</label>
           <input value={username} onChange={(e) => setUsername(e.target.value)} autoFocus />
           <label>Password</label>

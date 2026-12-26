@@ -6,6 +6,7 @@ const mongoose = require("mongoose");
 const jwt = require("jsonwebtoken");
 const { Server } = require("socket.io");
 const auth = require("./middleware/auth");
+const requireRole = require("./middleware/requireRole");
 
 const app = express();
 const server = http.createServer(app);
@@ -59,6 +60,8 @@ app.use("/api/auth", require("./routes/auth"));
 app.use("/api/events", require("./routes/events"));
 app.use("/api/cards", auth, require("./routes/cards"));
 app.use("/api/files", auth, require("./routes/files"));
+app.use("/api/users", auth, requireRole("admin"), require("./routes/users"));
+app.use("/api/audit", auth, requireRole("admin"), require("./routes/audit"));
 
 app.get("/", (req, res) => {
   res.send("EvidenceGuard backend is running. Try /api/health");

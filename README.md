@@ -166,7 +166,10 @@ These are the current simulation connections. Confirm the actual ESP32 board pin
 ### Completed: Backend and Dashboard (tested locally)
 
 - Node.js + Express backend connected to MongoDB Atlas.
-- Collections: users, rfidcards, accessevents, boxevents, filerecords, verificationlogs, synclogs.
+- Collections: users, rfidcards, accessevents, boxevents, filerecords, verificationlogs, synclogs, loginattempts, auditlogs.
+- Tamper-evident append-only audit log (`auditlogs`) chained with HMAC-SHA256 (`AUDIT_HMAC_SECRET`), fail-closed logging for critical admin mutations, integrity verification (`GET /api/audit/verify`), external checkpoint export (`GET /api/audit/checkpoint`), and an admin-only Audit Logs page.
+- Three-failure temporary login lockout (5 minutes) backed by MongoDB (`loginattempts`), with constant-time unknown-username handling and CLI unlock (`unlockUser.js`).
+- Role-based access control (`admin` and `viewer` roles) enforced on backend routes, with admin-only user management (`/api/users`, `createUser.js`).
 - Offline batch sync endpoint (`POST /api/events/sync`, protected by `x-api-key`) supporting up to 100 events per batch using `(deviceId, bootId, seq)` deduplication, `droppedCount` tracking, and dynamic sequence-gap reporting (`GET /api/events/sync-logs`).
 - Real-time Overview updates via Socket.IO (authenticated with the user's JWT, restricted to `http://localhost:5173`, with a 5-second polling fallback).
 - Box-event and access-event APIs. The server decides GRANTED or DENIED and creates the timestamps.
@@ -180,8 +183,6 @@ These are the current simulation connections. Confirm the actual ESP32 board pin
 - ESP32 firmware sending real HTTP requests to the backend
 - Online deployment (the system currently runs on localhost)
 - Physical ESP32 circuit, RC522 RFID reading and reed switch integration
-- Role-based authorization (only a single admin role is used at present)
-- Audit record for deleted file records
 - Network-failure and invalid/duplicate event testing
 - Final documentation and security testing
 
@@ -240,6 +241,8 @@ REACT DASHBOARD (administrator, JWT)
 | `filerecords` | File name, size and registered SHA-256 hash |
 | `verificationlogs` | File-verification attempts and results |
 | `synclogs` | Offline sync batch summaries when `droppedCount`, invalid items, or server errors occur |
+| `loginattempts` | Failed login counters and temporary 5-minute lockout timestamps |
+| `auditlogs` | Append-only HMAC-SHA256 chained audit records for auth, users, cards, and files |
 
 The backend generates authoritative timestamps (`createdAt`). Any `deviceReportedAt` value sent during offline sync is stored separately as untrusted device-reported time and is not used for audit timestamps.
 
@@ -307,10 +310,10 @@ The backend generates authoritative timestamps (`createdAt`). Any `deviceReporte
 1. **Basic RFID UID is not strong authentication.** Card identifiers can potentially be copied or emulated. The prototype should not claim that UID-only RFID prevents cloning.
 2. **Hashing does not prevent file modification.** SHA-256 only helps identify a difference when compared against a trusted reference.
 3. **Reference-hash protection matters.** If an attacker can modify both the file and its stored reference hash, a simple comparison may not reveal the change. Restrict database access and consider independently protected or digitally signed audit records as a future enhancement.
-4. **Deleting a registered file record removes its reference hash.** Past verification logs are kept, but the deletion itself does not create a separate audit record yet.
+4. **Deleting a registered file record removes its reference hash.** Past verification logs are kept, and the deletion is recorded in the tamper-evident audit log.
 5. **A box-opening event does not identify the person.** Interpret box events together with RFID decisions.
 6. **Device communication must be protected.** The ESP32 authenticates with an API key. Use TLS (HTTPS) beyond a trusted local test network.
-7. **Dashboard access is controlled by a single administrator role.** Role-based authorization is a future enhancement.
+7. **Dashboard access uses role-based authorization (`admin` and `viewer`).** `viewer` accounts have read-only access to events, cards, and file logs; only `admin` accounts can modify cards, manage evidence files, or manage users.
 8. **The dashboard session token is stored in the browser for the session only.** It is cleared when the tab is closed or when the user logs out.
 9. **Use server-side timestamps.** The backend creates authoritative event timestamps.
 10. **Secrets are kept out of the repository.** The database connection string, device API key and JWT secret are stored in an environment file that is not committed.
@@ -336,7 +339,7 @@ A working academic prototype that demonstrates:
 
 Requirements: Node.js, a MongoDB Atlas cluster.
 
-**Backend** (`backend` folder): create a `.env` file with `PORT`, `MONGODB_URI`, `DEVICE_API_KEY` and `JWT_SECRET`, then:
+**Backend** (`backend` folder): create a `.env` file with `PORT`, `MONGODB_URI`, `DEVICE_API_KEY`, `JWT_SECRET` and `AUDIT_HMAC_SECRET`, then:
 
 ```text
 npm install

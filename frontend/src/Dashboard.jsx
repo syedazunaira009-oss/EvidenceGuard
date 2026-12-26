@@ -3,11 +3,13 @@ import { io } from "socket.io-client";
 import { API_URL, api, getToken } from "./api";
 import Cards from "./Cards";
 import Files from "./Files";
+import Users from "./Users";
+import AuditLogs from "./AuditLogs";
 import ThemeToggle from "./ThemeToggle";
 
 const fmt = (d) => new Date(d).toLocaleString();
 
-const PAGES = [
+const BASE_PAGES = [
   { id: "overview", label: "Overview" },
   { id: "cards", label: "RFID Cards" },
   { id: "files", label: "Evidence Files" },
@@ -25,7 +27,15 @@ function mergeEvents(existing, incoming) {
     .slice(0, 50);
 }
 
-export default function Dashboard({ username, onLogout }) {
+export default function Dashboard({ user, onLogout }) {
+  const isAdmin = user.role === "admin";
+  const pages = isAdmin
+    ? [
+        ...BASE_PAGES,
+        { id: "users", label: "Users" },
+        { id: "audit", label: "Audit Logs" },
+      ]
+    : BASE_PAGES;
   const [page, setPage] = useState("overview");
   const [boxEvents, setBoxEvents] = useState([]);
   const [accessEvents, setAccessEvents] = useState([]);
@@ -112,7 +122,7 @@ export default function Dashboard({ username, onLogout }) {
   const latest = boxEvents[0];
   const granted = accessEvents.filter((e) => e.decision === "GRANTED").length;
   const denied = accessEvents.filter((e) => e.decision === "DENIED").length;
-  const title = PAGES.find((p) => p.id === page).label;
+  const title = (pages.find((p) => p.id === page) || pages[0]).label;
 
   const alertLogs = (syncAlerts.logs || []).filter(
     (l) => l.droppedCount > 0 || l.invalidCount > 0 || l.errorCount > 0
@@ -129,7 +139,7 @@ export default function Dashboard({ username, onLogout }) {
         </div>
         <div className="nav-label">Menu</div>
         <nav className="nav">
-          {PAGES.map((p) => (
+          {pages.map((p) => (
             <button
               key={p.id}
               className={`nav-item ${page === p.id ? "active" : ""}`}
@@ -146,8 +156,8 @@ export default function Dashboard({ username, onLogout }) {
         <header className="topbar">
           <h1>{title}</h1>
           <div className="user">
-            <div className="avatar">{username.charAt(0).toUpperCase()}</div>
-            <span className="muted">{username}</span>
+            <div className="avatar">{user.username.charAt(0).toUpperCase()}</div>
+            <span className="muted">{user.username} ({user.role})</span>
             <ThemeToggle />
             <button className="secondary" onClick={onLogout}>Logout</button>
           </div>
@@ -272,8 +282,10 @@ export default function Dashboard({ username, onLogout }) {
             </>
           )}
 
-          {page === "cards" && <Cards onLogout={onLogout} />}
-          {page === "files" && <Files onLogout={onLogout} />}
+          {page === "cards" && <Cards role={user.role} onLogout={onLogout} />}
+          {page === "files" && <Files role={user.role} onLogout={onLogout} />}
+          {page === "users" && isAdmin && <Users currentUser={user} onLogout={onLogout} />}
+          {page === "audit" && isAdmin && <AuditLogs onLogout={onLogout} />}
         </div>
       </div>
     </div>

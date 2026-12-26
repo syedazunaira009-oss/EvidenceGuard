@@ -1,7 +1,8 @@
 import { useEffect, useState, useCallback } from "react";
 import { api } from "./api";
 
-export default function Cards({ onLogout }) {
+export default function Cards({ role, onLogout }) {
+  const isAdmin = role === "admin";
   const [cards, setCards] = useState([]);
   const [uid, setUid] = useState("");
   const [ownerName, setOwnerName] = useState("");
@@ -63,18 +64,20 @@ export default function Cards({ onLogout }) {
   return (
     <div className="card">
       <h3>RFID cards</h3>
-      <form onSubmit={handleAdd}>
-        <input placeholder="Card UID (e.g. A1B2C3D4)" value={uid} onChange={(e) => setUid(e.target.value)} />
-        <input placeholder="Owner name" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} />
-        <button type="submit" disabled={!uid.trim() || !ownerName.trim()}>Register card</button>
-      </form>
+      {isAdmin && (
+        <form onSubmit={handleAdd}>
+          <input placeholder="Card UID (e.g. A1B2C3D4)" value={uid} onChange={(e) => setUid(e.target.value)} />
+          <input placeholder="Owner name" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} />
+          <button type="submit" disabled={!uid.trim() || !ownerName.trim()}>Register card</button>
+        </form>
+      )}
       {message && <p><b>{message}</b></p>}
       {error && <p className="error">{error}</p>}
 
       <div className="table-wrap">
         <table>
           <thead>
-            <tr><th>UID</th><th>Owner</th><th>Status</th><th>Action</th></tr>
+            <tr><th>UID</th><th>Owner</th><th>Status</th>{isAdmin && <th>Action</th>}</tr>
           </thead>
           <tbody>
             {cards.map((c) => (
@@ -82,11 +85,13 @@ export default function Cards({ onLogout }) {
                 <td>{c.uid}</td>
                 <td>{c.ownerName}</td>
                 <td className={c.status === "active" ? "granted" : "denied"}>{c.status}</td>
-                <td>
-                  <button className={c.status === "active" ? "danger" : ""} onClick={() => toggle(c)}>
-                    {c.status === "active" ? "Disable" : "Enable"}
-                  </button>
-                </td>
+                {isAdmin && (
+                  <td>
+                    <button className={c.status === "active" ? "danger" : ""} onClick={() => toggle(c)}>
+                      {c.status === "active" ? "Disable" : "Enable"}
+                    </button>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
